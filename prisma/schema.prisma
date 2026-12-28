@@ -1,0 +1,234 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  profile          Profile?
+  workoutSessions  WorkoutSession[]
+  workoutPlans     WorkoutPlan[]
+  mealEntries      MealEntry[]
+  videoAssets      VideoAsset[]
+  analyses         AnalysisResult[]
+  chatMessages     ChatMessage[]
+}
+
+model Profile {
+  id                   String   @id @default(cuid())
+  userId               String   @unique
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName          String
+  age                  Int?
+  ageRange             String?
+  isMinor              Boolean  @default(false)
+  fitnessExperience    String   @default("beginner")
+  exercisePreferences  String   @default("[]")
+  availableEquipment   String   @default("[]")
+  trainingDays         String   @default("[]")
+  trainingAvailability String   @default("")
+  limitations          String   @default("")
+  dietaryPreferences   String   @default("[]")
+  foodAllergies        String   @default("[]")
+  accessibilityPrefs   String   @default("[]")
+  onboardingComplete   Boolean  @default(false)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model Exercise {
+  id           String  @id @default(cuid())
+  slug         String  @unique
+  name         String
+  category     String
+  muscleGroup  String
+  equipment    String
+  description  String
+  cues         String  @default("[]")
+  isCompound   Boolean @default(false)
+  analysisKey  String?
+
+  workoutItems WorkoutItem[]
+  planItems    PlanExercise[]
+}
+
+model WorkoutSession {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  notes       String    @default("")
+  status      String    @default("in_progress")
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+  planDayId   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  items WorkoutItem[]
+
+  @@index([userId, startedAt])
+}
+
+model WorkoutItem {
+  id         String         @id @default(cuid())
+  sessionId  String
+  session    WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exerciseId String
+  exercise   Exercise       @relation(fields: [exerciseId], references: [id])
+  orderIndex Int            @default(0)
+  notes      String         @default("")
+  restSec    Int            @default(90)
+
+  sets WorkoutSet[]
+}
+
+model WorkoutSet {
+  id         String      @id @default(cuid())
+  itemId     String
+  item       WorkoutItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  setIndex   Int
+  reps       Int?
+  weightKg   Float?
+  resistance String      @default("")
+  restSec    Int?
+  completed  Boolean     @default(false)
+  notes      String      @default("")
+}
+
+model WorkoutPlan {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  weekStart DateTime
+  source    String   @default("rules")
+  notes     String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  days PlanDay[]
+
+  @@index([userId, weekStart])
+}
+
+model PlanDay {
+  id        String      @id @default(cuid())
+  planId    String
+  plan      WorkoutPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  dayIndex  Int
+  weekday   String
+  title     String
+  focus     String      @default("")
+  warmup    String      @default("")
+  recovery  String      @default("")
+  status    String      @default("planned")
+  feedback  String      @default("")
+  sessionId String?
+
+  exercises PlanExercise[]
+}
+
+model PlanExercise {
+  id         String   @id @default(cuid())
+  dayId      String
+  day        PlanDay  @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  exerciseId String
+  exercise   Exercise @relation(fields: [exerciseId], references: [id])
+  orderIndex Int      @default(0)
+  sets       Int
+  reps       String
+  restSec    Int      @default(90)
+  notes      String   @default("")
+}
+
+model MealEntry {
+  id                 String   @id @default(cuid())
+  userId             String
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title              String
+  notes              String   @default("")
+  photoPath          String?
+  identificationJson String   @default("")
+  confirmed          Boolean  @default(false)
+  eatenAt            DateTime @default(now())
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  components MealComponent[]
+
+  @@index([userId, eatenAt])
+}
+
+model MealComponent {
+  id                 String    @id @default(cuid())
+  mealId             String
+  meal               MealEntry @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  name               String
+  identifiedName     String    @default("")
+  identificationConf Float?
+  portionGrams       Float
+  portionSource      String    @default("user")
+  fdcId              Int?
+  fdcDescription     String    @default("")
+  nutritionJson      String    @default("")
+  nutritionSource    String    @default("")
+  userConfirmed      Boolean   @default(false)
+}
+
+model VideoAsset {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  originalName String
+  storedPath   String
+  mimeType     String
+  sizeBytes    Int
+  view         String
+  createdAt    DateTime @default(now())
+
+  analysesFront AnalysisResult[] @relation("FrontVideo")
+  analysesSide  AnalysisResult[] @relation("SideVideo")
+}
+
+model AnalysisResult {
+  id                 String      @id @default(cuid())
+  userId             String
+  user               User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  frontVideoId       String?
+  frontVideo         VideoAsset? @relation("FrontVideo", fields: [frontVideoId], references: [id], onDelete: SetNull)
+  sideVideoId        String?
+  sideVideo          VideoAsset? @relation("SideVideo", fields: [sideVideoId], references: [id], onDelete: SetNull)
+  exerciseName       String      @default("")
+  exerciseKey        String      @default("")
+  identificationJson String      @default("")
+  status             String      @default("pending")
+  progress           Int         @default(0)
+  errorMessage       String      @default("")
+  resultJson         String      @default("")
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String
+  content   String
+  metaJson  String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
